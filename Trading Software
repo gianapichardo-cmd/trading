@@ -1,0 +1,1018 @@
+const ComponentFunction = function() {
+  // @section:imports @depends:[]
+  const React = require('react');
+  const { useState, useEffect, useContext, useMemo, useCallback } = React;
+  const { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Platform, StatusBar, ActivityIndicator, KeyboardAvoidingView, FlatList, Image } = require('react-native');
+  const { MaterialIcons } = require('@expo/vector-icons');
+  const { createBottomTabNavigator } = require('@react-navigation/bottom-tabs');
+  // @end:imports
+
+  // @section:theme @depends:[]
+  const storageStrategy = 'local';
+  const primaryColor = '#8B5CF6';
+  const accentColor = '#A78BFA';
+  const backgroundColor = '#FFFFFF';
+  const cardColor = '#F9FAFB';
+  const textPrimary = '#111827';
+  const textSecondary = '#6B7280';
+  const designStyle = 'modern';
+  
+  const Tab = createBottomTabNavigator();
+  // @end:theme
+
+  // @section:ThemeContext @depends:[theme]
+  const ThemeContext = React.createContext();
+  const ThemeProvider = function(props) {
+    const darkModeState = useState(false);
+    const darkMode = darkModeState[0];
+    const setDarkMode = darkModeState[1];
+    
+    const lightTheme = useMemo(function() {
+      return {
+        colors: {
+          primary: primaryColor,
+          accent: accentColor,
+          background: backgroundColor,
+          card: cardColor,
+          textPrimary: textPrimary,
+          textSecondary: textSecondary,
+          border: '#E5E7EB',
+          success: '#10B981',
+          error: '#EF4444',
+          warning: '#F59E0B'
+        }
+      };
+    }, []);
+    
+    const darkTheme = useMemo(function() {
+      return {
+        colors: {
+          primary: primaryColor,
+          accent: accentColor,
+          background: '#1F2937',
+          card: '#374151',
+          textPrimary: '#F9FAFB',
+          textSecondary: '#D1D5DB',
+          border: '#4B5563',
+          success: '#10B981',
+          error: '#EF4444',
+          warning: '#F59E0B'
+        }
+      };
+    }, []);
+    
+    const theme = darkMode ? darkTheme : lightTheme;
+    
+    const toggleDarkMode = useCallback(function() {
+      setDarkMode(function(prev) { return !prev; });
+    }, []);
+    
+    const value = useMemo(function() {
+      return { theme: theme, darkMode: darkMode, toggleDarkMode: toggleDarkMode, designStyle: designStyle };
+    }, [theme, darkMode, toggleDarkMode]);
+    
+    return React.createElement(ThemeContext.Provider, { value: value }, props.children);
+  };
+  
+  const useTheme = function() { return useContext(ThemeContext); };
+  // @end:ThemeContext
+
+  // @section:AppState @depends:[]
+  const AppStateContext = React.createContext();
+  const AppStateProvider = function(props) {
+    const itemsState = useState([
+      {
+        id: '1',
+        name: 'Vintage Camera',
+        category: 'Electronics',
+        condition: 'Good',
+        description: 'Classic film camera from the 1980s, fully functional with original leather case',
+        dateAdded: '2024-01-15'
+      },
+      {
+        id: '2',
+        name: 'Board Game Collection', 
+        category: 'Games',
+        condition: 'Like New',
+        description: 'Set of 3 strategy board games, rarely used, all pieces included',
+        dateAdded: '2024-01-10'
+      }
+    ]);
+    const items = itemsState[0];
+    const setItems = itemsState[1];
+    
+    const addItem = useCallback(function(item) {
+      const newItem = {
+        id: Date.now().toString(),
+        dateAdded: new Date().toISOString().split('T')[0],
+        ...item
+      };
+      setItems(function(prev) { return prev.concat([newItem]); });
+    }, []);
+    
+    const deleteItem = useCallback(function(itemId) {
+      setItems(function(prev) { 
+        return prev.filter(function(item) { return item.id !== itemId; }); 
+      });
+    }, []);
+    
+    const updateItem = useCallback(function(itemId, updates) {
+      setItems(function(prev) {
+        return prev.map(function(item) {
+          if (item.id === itemId) {
+            return { ...item, ...updates };
+          }
+          return item;
+        });
+      });
+    }, []);
+    
+    const value = useMemo(function() {
+      return {
+        items: items,
+        addItem: addItem,
+        deleteItem: deleteItem,
+        updateItem: updateItem
+      };
+    }, [items, addItem, deleteItem, updateItem]);
+    
+    return React.createElement(AppStateContext.Provider, { value: value }, props.children);
+  };
+  
+  const useAppState = function() { return useContext(AppStateContext); };
+  // @end:AppState
+
+  // @section:HomeScreen @depends:[ThemeContext,AppState,styles]
+  const HomeScreen = function() {
+    const themeContext = useTheme();
+    const theme = themeContext.theme;
+    const appState = useAppState();
+    const items = appState.items;
+    const deleteItem = appState.deleteItem;
+    
+    const searchState = useState('');
+    const searchQuery = searchState[0];
+    const setSearchQuery = searchState[1];
+    
+    const filteredItems = useMemo(function() {
+      if (!searchQuery) return items;
+      return items.filter(function(item) {
+        return item.name.toLowerCase().indexOf(searchQuery.toLowerCase()) !== -1 ||
+               item.category.toLowerCase().indexOf(searchQuery.toLowerCase()) !== -1;
+      });
+    }, [items, searchQuery]);
+    
+    const handleDeleteItem = useCallback(function(itemId) {
+      if (Platform.OS === 'web') {
+        if (window.confirm('Are you sure you want to delete this item?')) {
+          deleteItem(itemId);
+        }
+      } else {
+        Alert.alert(
+          'Delete Item',
+          'Are you sure you want to delete this item?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Delete', style: 'destructive', onPress: function() { deleteItem(itemId); } }
+          ]
+        );
+      }
+    }, [deleteItem]);
+    
+    const renderItem = useCallback(function(itemData) {
+      const item = itemData.item;
+      const index = itemData.index;
+      
+      return React.createElement(View, {
+        style: [styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }],
+        componentId: 'home-item-' + index
+      },
+        React.createElement(View, { style: styles.itemImageContainer },
+          React.createElement(Image, {
+            source: { uri: 'IMAGE:trading-card-collection' },
+            style: styles.itemImage,
+            componentId: 'home-item-image-' + index
+          })
+        ),
+        React.createElement(View, { style: styles.itemContent },
+          React.createElement(View, { style: styles.itemHeader },
+            React.createElement(Text, {
+              style: [styles.itemTitle, { color: theme.colors.textPrimary }],
+              componentId: 'home-item-title-' + index
+            }, item.name),
+            React.createElement(TouchableOpacity, {
+              onPress: function() { handleDeleteItem(item.id); },
+              style: styles.deleteButton,
+              componentId: 'home-delete-' + index
+            },
+              React.createElement(MaterialIcons, {
+                name: 'delete',
+                size: 20,
+                color: theme.colors.error
+              })
+            )
+          ),
+          React.createElement(Text, {
+            style: [styles.itemCategory, { color: theme.colors.textSecondary }],
+            componentId: 'home-item-category-' + index
+          }, item.category + ' • ' + item.condition),
+          React.createElement(Text, {
+            style: [styles.itemDescription, { color: theme.colors.textSecondary }],
+            numberOfLines: 2,
+            componentId: 'home-item-description-' + index
+          }, item.description),
+          React.createElement(Text, {
+            style: [styles.itemDate, { color: theme.colors.textSecondary }],
+            componentId: 'home-item-date-' + index
+          }, 'Added ' + item.dateAdded)
+        )
+      );
+    }, [theme, handleDeleteItem]);
+    
+    return React.createElement(View, {
+      style: [styles.container, { backgroundColor: theme.colors.background }],
+      componentId: 'home-screen'
+    },
+      React.createElement(View, {
+        style: [styles.header, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }],
+        componentId: 'home-header'
+      },
+        React.createElement(Text, {
+          style: [styles.headerTitle, { color: theme.colors.textPrimary }],
+          componentId: 'home-header-title'
+        }, 'Trade Inventory'),
+        React.createElement(View, {
+          style: [styles.searchContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }],
+          componentId: 'home-search-container'
+        },
+          React.createElement(MaterialIcons, {
+            name: 'search',
+            size: 20,
+            color: theme.colors.textSecondary,
+            style: styles.searchIcon
+          }),
+          React.createElement(TextInput, {
+            style: [styles.searchInput, { color: theme.colors.textPrimary }],
+            placeholder: 'Search items...',
+            placeholderTextColor: theme.colors.textSecondary,
+            value: searchQuery,
+            onChangeText: setSearchQuery,
+            componentId: 'home-search-input'
+          })
+        )
+      ),
+      filteredItems.length === 0 
+        ? React.createElement(View, { style: styles.emptyContainer, componentId: 'home-empty' },
+            React.createElement(MaterialIcons, {
+              name: 'inventory',
+              size: 64,
+              color: theme.colors.textSecondary,
+              style: styles.emptyIcon
+            }),
+            React.createElement(Text, {
+              style: [styles.emptyTitle, { color: theme.colors.textPrimary }],
+              componentId: 'home-empty-title'
+            }, 'No Items Yet'),
+            React.createElement(Text, {
+              style: [styles.emptyDescription, { color: theme.colors.textSecondary }],
+              componentId: 'home-empty-description'
+            }, 'Add your first item to start building your trade inventory')
+          )
+        : React.createElement(FlatList, {
+            data: filteredItems,
+            renderItem: renderItem,
+            keyExtractor: function(item) { return item.id; },
+            contentContainerStyle: [
+              styles.listContainer,
+              { paddingBottom: Platform.OS === 'web' ? 90 : 100 }
+            ],
+            showsVerticalScrollIndicator: false,
+            componentId: 'home-list'
+          })
+    );
+  };
+  // @end:HomeScreen
+
+  // @section:AddItemScreen @depends:[ThemeContext,AppState,styles]
+  const AddItemScreen = function() {
+    const themeContext = useTheme();
+    const theme = themeContext.theme;
+    const appState = useAppState();
+    const addItem = appState.addItem;
+    
+    const nameState = useState('');
+    const name = nameState[0];
+    const setName = nameState[1];
+    
+    const categoryState = useState('');
+    const category = categoryState[0];
+    const setCategory = categoryState[1];
+    
+    const conditionState = useState('');
+    const condition = conditionState[0];
+    const setCondition = conditionState[1];
+    
+    const descriptionState = useState('');
+    const description = descriptionState[0];
+    const setDescription = descriptionState[1];
+    
+    const categories = ['Electronics', 'Games', 'Books', 'Clothing', 'Collectibles', 'Sports', 'Music', 'Other'];
+    const conditions = ['New', 'Like New', 'Good', 'Fair'];
+    
+    const resetForm = useCallback(function() {
+      setName('');
+      setCategory('');
+      setCondition('');
+      setDescription('');
+    }, []);
+    
+    const handleSubmit = useCallback(function() {
+      if (!name.trim()) {
+        Platform.OS === 'web' ? window.alert('Please enter an item name') : Alert.alert('Error', 'Please enter an item name');
+        return;
+      }
+      if (!category) {
+        Platform.OS === 'web' ? window.alert('Please select a category') : Alert.alert('Error', 'Please select a category');
+        return;
+      }
+      if (!condition) {
+        Platform.OS === 'web' ? window.alert('Please select a condition') : Alert.alert('Error', 'Please select a condition');
+        return;
+      }
+      
+      addItem({
+        name: name.trim(),
+        category: category,
+        condition: condition,
+        description: description.trim()
+      });
+      
+      resetForm();
+      Platform.OS === 'web' ? window.alert('Item added successfully!') : Alert.alert('Success', 'Item added to your inventory!');
+    }, [name, category, condition, description, addItem, resetForm]);
+    
+    return React.createElement(KeyboardAvoidingView, {
+      style: [styles.container, { backgroundColor: theme.colors.background }],
+      behavior: Platform.OS === 'ios' ? 'padding' : (Platform.OS === 'web' ? undefined : 'height'),
+      componentId: 'add-item-screen'
+    },
+      React.createElement(ScrollView, {
+        style: styles.scrollContainer,
+        contentContainerStyle: [styles.scrollContent, { paddingBottom: Platform.OS === 'web' ? 90 : 100 }],
+        showsVerticalScrollIndicator: false,
+        componentId: 'add-item-scroll'
+      },
+        React.createElement(View, {
+          style: [styles.header, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }],
+          componentId: 'add-item-header'
+        },
+          React.createElement(Text, {
+            style: [styles.headerTitle, { color: theme.colors.textPrimary }],
+            componentId: 'add-item-header-title'
+          }, 'Add New Item')
+        ),
+        
+        React.createElement(View, { style: styles.formContainer, componentId: 'add-item-form' },
+          React.createElement(View, { style: styles.photoSection, componentId: 'add-item-photo-section' },
+            React.createElement(TouchableOpacity, {
+              style: [styles.photoPlaceholder, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }],
+              componentId: 'add-item-photo-placeholder'
+            },
+              React.createElement(MaterialIcons, {
+                name: 'camera-alt',
+                size: 32,
+                color: theme.colors.textSecondary
+              }),
+              React.createElement(Text, {
+                style: [styles.photoPlaceholderText, { color: theme.colors.textSecondary }],
+                componentId: 'add-item-photo-text'
+              }, 'Add Photo')
+            )
+          ),
+          
+          React.createElement(View, { style: styles.inputGroup, componentId: 'add-item-name-group' },
+            React.createElement(Text, {
+              style: [styles.inputLabel, { color: theme.colors.textPrimary }],
+              componentId: 'add-item-name-label'
+            }, 'Item Name *'),
+            React.createElement(TextInput, {
+              style: [styles.textInput, { backgroundColor: theme.colors.card, borderColor: theme.colors.border, color: theme.colors.textPrimary }],
+              placeholder: 'e.g. Vintage Camera',
+              placeholderTextColor: theme.colors.textSecondary,
+              value: name,
+              onChangeText: setName,
+              componentId: 'add-item-name-input'
+            })
+          ),
+          
+          React.createElement(View, { style: styles.inputGroup, componentId: 'add-item-category-group' },
+            React.createElement(Text, {
+              style: [styles.inputLabel, { color: theme.colors.textPrimary }],
+              componentId: 'add-item-category-label'
+            }, 'Category *'),
+            React.createElement(ScrollView, {
+              horizontal: true,
+              showsHorizontalScrollIndicator: false,
+              style: { flexGrow: 'initial' },
+              contentContainerStyle: styles.categoryScrollContainer,
+              componentId: 'add-item-category-scroll'
+            },
+              categories.map(function(cat, index) {
+                return React.createElement(TouchableOpacity, {
+                  key: cat,
+                  style: [
+                    styles.categoryChip,
+                    {
+                      backgroundColor: category === cat ? theme.colors.primary : theme.colors.card,
+                      borderColor: category === cat ? theme.colors.primary : theme.colors.border
+                    }
+                  ],
+                  onPress: function() { setCategory(cat); },
+                  componentId: 'add-item-category-' + index
+                },
+                  React.createElement(Text, {
+                    style: [
+                      styles.categoryChipText,
+                      { color: category === cat ? '#FFFFFF' : theme.colors.textPrimary }
+                    ],
+                    componentId: 'add-item-category-text-' + index
+                  }, cat)
+                );
+              })
+            )
+          ),
+          
+          React.createElement(View, { style: styles.inputGroup, componentId: 'add-item-condition-group' },
+            React.createElement(Text, {
+              style: [styles.inputLabel, { color: theme.colors.textPrimary }],
+              componentId: 'add-item-condition-label'
+            }, 'Condition *'),
+            React.createElement(View, { style: styles.conditionContainer, componentId: 'add-item-condition-container' },
+              conditions.map(function(cond, index) {
+                return React.createElement(TouchableOpacity, {
+                  key: cond,
+                  style: [
+                    styles.conditionButton,
+                    {
+                      backgroundColor: condition === cond ? theme.colors.primary : theme.colors.card,
+                      borderColor: condition === cond ? theme.colors.primary : theme.colors.border
+                    }
+                  ],
+                  onPress: function() { setCondition(cond); },
+                  componentId: 'add-item-condition-' + index
+                },
+                  React.createElement(Text, {
+                    style: [
+                      styles.conditionButtonText,
+                      { color: condition === cond ? '#FFFFFF' : theme.colors.textPrimary }
+                    ],
+                    componentId: 'add-item-condition-text-' + index
+                  }, cond)
+                );
+              })
+            )
+          ),
+          
+          React.createElement(View, { style: styles.inputGroup, componentId: 'add-item-description-group' },
+            React.createElement(Text, {
+              style: [styles.inputLabel, { color: theme.colors.textPrimary }],
+              componentId: 'add-item-description-label'
+            }, 'Description'),
+            React.createElement(TextInput, {
+              style: [styles.textArea, { backgroundColor: theme.colors.card, borderColor: theme.colors.border, color: theme.colors.textPrimary }],
+              placeholder: 'Describe the item, its features, and any relevant details...',
+              placeholderTextColor: theme.colors.textSecondary,
+              value: description,
+              onChangeText: setDescription,
+              multiline: true,
+              numberOfLines: 4,
+              textAlignVertical: 'top',
+              componentId: 'add-item-description-input'
+            })
+          ),
+          
+          React.createElement(TouchableOpacity, {
+            style: [styles.submitButton, { backgroundColor: theme.colors.primary }],
+            onPress: handleSubmit,
+            componentId: 'add-item-submit'
+          },
+            React.createElement(Text, {
+              style: styles.submitButtonText,
+              componentId: 'add-item-submit-text'
+            }, 'Add to Inventory')
+          )
+        )
+      )
+    );
+  };
+  // @end:AddItemScreen
+
+  // @section:ProfileScreen @depends:[ThemeContext,AppState,styles]
+  const ProfileScreen = function() {
+    const themeContext = useTheme();
+    const theme = themeContext.theme;
+    const toggleDarkMode = themeContext.toggleDarkMode;
+    const darkMode = themeContext.darkMode;
+    const appState = useAppState();
+    const items = appState.items;
+    
+    const stats = useMemo(function() {
+      const totalItems = items.length;
+      const categoriesCount = items.reduce(function(acc, item) {
+        acc[item.category] = (acc[item.category] || 0) + 1;
+        return acc;
+      }, {});
+      const topCategory = Object.keys(categoriesCount).reduce(function(a, b) {
+        return categoriesCount[a] > categoriesCount[b] ? a : b;
+      }, '');
+      
+      return {
+        totalItems: totalItems,
+        topCategory: topCategory || 'None',
+        categoriesCount: Object.keys(categoriesCount).length
+      };
+    }, [items]);
+    
+    return React.createElement(ScrollView, {
+      style: [styles.container, { backgroundColor: theme.colors.background }],
+      contentContainerStyle: [styles.scrollContent, { paddingBottom: Platform.OS === 'web' ? 90 : 100 }],
+      componentId: 'profile-screen'
+    },
+      React.createElement(View, {
+        style: [styles.header, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.border }],
+        componentId: 'profile-header'
+      },
+        React.createElement(Text, {
+          style: [styles.headerTitle, { color: theme.colors.textPrimary }],
+          componentId: 'profile-header-title'
+        }, 'Profile')
+      ),
+      
+      React.createElement(View, { style: styles.profileContent, componentId: 'profile-content' },
+        React.createElement(View, {
+          style: [styles.profileCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }],
+          componentId: 'profile-info-card'
+        },
+          React.createElement(View, { style: styles.avatarContainer, componentId: 'profile-avatar-container' },
+            React.createElement(View, {
+              style: [styles.avatar, { backgroundColor: theme.colors.primary }],
+              componentId: 'profile-avatar'
+            },
+              React.createElement(MaterialIcons, {
+                name: 'person',
+                size: 40,
+                color: '#FFFFFF'
+              })
+            )
+          ),
+          React.createElement(Text, {
+            style: [styles.profileName, { color: theme.colors.textPrimary }],
+            componentId: 'profile-name'
+          }, 'Trader'),
+          React.createElement(Text, {
+            style: [styles.profileBio, { color: theme.colors.textSecondary }],
+            componentId: 'profile-bio'
+          }, 'Building my trade collection')
+        ),
+        
+        React.createElement(View, {
+          style: [styles.statsCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }],
+          componentId: 'profile-stats-card'
+        },
+          React.createElement(Text, {
+            style: [styles.statsTitle, { color: theme.colors.textPrimary }],
+            componentId: 'profile-stats-title'
+          }, 'Inventory Stats'),
+          React.createElement(View, { style: styles.statsGrid, componentId: 'profile-stats-grid' },
+            React.createElement(View, { style: styles.statItem, componentId: 'profile-stat-total' },
+              React.createElement(Text, {
+                style: [styles.statValue, { color: theme.colors.primary }],
+                componentId: 'profile-stat-total-value'
+              }, stats.totalItems),
+              React.createElement(Text, {
+                style: [styles.statLabel, { color: theme.colors.textSecondary }],
+                componentId: 'profile-stat-total-label'
+              }, 'Total Items')
+            ),
+            React.createElement(View, { style: styles.statItem, componentId: 'profile-stat-categories' },
+              React.createElement(Text, {
+                style: [styles.statValue, { color: theme.colors.primary }],
+                componentId: 'profile-stat-categories-value'
+              }, stats.categoriesCount),
+              React.createElement(Text, {
+                style: [styles.statLabel, { color: theme.colors.textSecondary }],
+                componentId: 'profile-stat-categories-label'
+              }, 'Categories')
+            ),
+            React.createElement(View, { style: styles.statItem, componentId: 'profile-stat-top-category' },
+              React.createElement(Text, {
+                style: [styles.statValue, { color: theme.colors.primary }],
+                numberOfLines: 1,
+                componentId: 'profile-stat-top-category-value'
+              }, stats.topCategory),
+              React.createElement(Text, {
+                style: [styles.statLabel, { color: theme.colors.textSecondary }],
+                componentId: 'profile-stat-top-category-label'
+              }, 'Top Category')
+            )
+          )
+        ),
+        
+        React.createElement(View, {
+          style: [styles.settingsCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }],
+          componentId: 'profile-settings-card'
+        },
+          React.createElement(Text, {
+            style: [styles.settingsTitle, { color: theme.colors.textPrimary }],
+            componentId: 'profile-settings-title'
+          }, 'Settings'),
+          React.createElement(TouchableOpacity, {
+            style: styles.settingItem,
+            onPress: toggleDarkMode,
+            componentId: 'profile-dark-mode-toggle'
+          },
+            React.createElement(View, { style: styles.settingLeft, componentId: 'profile-dark-mode-left' },
+              React.createElement(MaterialIcons, {
+                name: darkMode ? 'light-mode' : 'dark-mode',
+                size: 24,
+                color: theme.colors.textSecondary
+              }),
+              React.createElement(Text, {
+                style: [styles.settingText, { color: theme.colors.textPrimary }],
+                componentId: 'profile-dark-mode-text'
+              }, darkMode ? 'Light Mode' : 'Dark Mode')
+            ),
+            React.createElement(MaterialIcons, {
+              name: 'chevron-right',
+              size: 24,
+              color: theme.colors.textSecondary
+            })
+          )
+        )
+      )
+    );
+  };
+  // @end:ProfileScreen
+
+  // @section:styles @depends:[theme]
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1
+    },
+    scrollContainer: {
+      flex: 1
+    },
+    scrollContent: {
+      flexGrow: 1
+    },
+    header: {
+      paddingTop: Platform.OS === 'ios' ? 50 : 20,
+      paddingHorizontal: 20,
+      paddingBottom: 16,
+      borderBottomWidth: 1
+    },
+    headerTitle: {
+      fontSize: 28,
+      fontWeight: 'bold',
+      marginBottom: 16
+    },
+    searchContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: 12,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      height: 44
+    },
+    searchIcon: {
+      marginRight: 8
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 16
+    },
+    listContainer: {
+      padding: 20
+    },
+    itemCard: {
+      borderRadius: 16,
+      marginBottom: 16,
+      borderWidth: 1,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 3
+    },
+    itemImageContainer: {
+      height: 160,
+      borderTopLeftRadius: 16,
+      borderTopRightRadius: 16,
+      overflow: 'hidden'
+    },
+    itemImage: {
+      width: '100%',
+      height: '100%',
+      resizeMode: 'cover'
+    },
+    itemContent: {
+      padding: 16
+    },
+    itemHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 8
+    },
+    itemTitle: {
+      fontSize: 18,
+      fontWeight: '600',
+      flex: 1,
+      marginRight: 8
+    },
+    deleteButton: {
+      padding: 4
+    },
+    itemCategory: {
+      fontSize: 14,
+      marginBottom: 6
+    },
+    itemDescription: {
+      fontSize: 14,
+      lineHeight: 20,
+      marginBottom: 8
+    },
+    itemDate: {
+      fontSize: 12
+    },
+    emptyContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 40
+    },
+    emptyIcon: {
+      marginBottom: 16
+    },
+    emptyTitle: {
+      fontSize: 20,
+      fontWeight: '600',
+      marginBottom: 8,
+      textAlign: 'center'
+    },
+    emptyDescription: {
+      fontSize: 16,
+      textAlign: 'center',
+      lineHeight: 22
+    },
+    formContainer: {
+      padding: 20
+    },
+    photoSection: {
+      alignItems: 'center',
+      marginBottom: 24
+    },
+    photoPlaceholder: {
+      width: 120,
+      height: 120,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      justifyContent: 'center',
+      alignItems: 'center'
+    },
+    photoPlaceholderText: {
+      fontSize: 14,
+      marginTop: 8
+    },
+    inputGroup: {
+      marginBottom: 20
+    },
+    inputLabel: {
+      fontSize: 16,
+      fontWeight: '600',
+      marginBottom: 8
+    },
+    textInput: {
+      borderRadius: 12,
+      borderWidth: 1,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      fontSize: 16
+    },
+    textArea: {
+      borderRadius: 12,
+      borderWidth: 1,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      fontSize: 16,
+      minHeight: 100
+    },
+    categoryScrollContainer: {
+      paddingHorizontal: 4
+    },
+    categoryChip: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      marginHorizontal: 4
+    },
+    categoryChipText: {
+      fontSize: 14,
+      fontWeight: '500'
+    },
+    conditionContainer: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      marginHorizontal: -4
+    },
+    conditionButton: {
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      margin: 4,
+      minWidth: '45%',
+      alignItems: 'center'
+    },
+    conditionButtonText: {
+      fontSize: 14,
+      fontWeight: '500'
+    },
+    submitButton: {
+      borderRadius: 12,
+      paddingVertical: 16,
+      alignItems: 'center',
+      marginTop: 24
+    },
+    submitButtonText: {
+      color: '#FFFFFF',
+      fontSize: 16,
+      fontWeight: '600'
+    },
+    profileContent: {
+      padding: 20
+    },
+    profileCard: {
+      borderRadius: 16,
+      padding: 24,
+      alignItems: 'center',
+      marginBottom: 16,
+      borderWidth: 1
+    },
+    avatarContainer: {
+      marginBottom: 16
+    },
+    avatar: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      justifyContent: 'center',
+      alignItems: 'center'
+    },
+    profileName: {
+      fontSize: 24,
+      fontWeight: 'bold',
+      marginBottom: 4
+    },
+    profileBio: {
+      fontSize: 16,
+      textAlign: 'center'
+    },
+    statsCard: {
+      borderRadius: 16,
+      padding: 20,
+      marginBottom: 16,
+      borderWidth: 1
+    },
+    statsTitle: {
+      fontSize: 18,
+      fontWeight: '600',
+      marginBottom: 16
+    },
+    statsGrid: {
+      flexDirection: 'row',
+      justifyContent: 'space-between'
+    },
+    statItem: {
+      alignItems: 'center',
+      flex: 1
+    },
+    statValue: {
+      fontSize: 24,
+      fontWeight: 'bold',
+      marginBottom: 4
+    },
+    statLabel: {
+      fontSize: 12,
+      textAlign: 'center'
+    },
+    settingsCard: {
+      borderRadius: 16,
+      padding: 20,
+      borderWidth: 1
+    },
+    settingsTitle: {
+      fontSize: 18,
+      fontWeight: '600',
+      marginBottom: 16
+    },
+    settingItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 12
+    },
+    settingLeft: {
+      flexDirection: 'row',
+      alignItems: 'center'
+    },
+    settingText: {
+      fontSize: 16,
+      marginLeft: 12
+    }
+  });
+  // @end:styles
+
+  // @section:TabNavigator @depends:[HomeScreen,AddItemScreen,ProfileScreen]
+  const TabNavigator = function() {
+    const themeContext = useTheme();
+    const theme = themeContext.theme;
+    
+    return React.createElement(Tab.Navigator, {
+      screenOptions: {
+        headerShown: false,
+        tabBarStyle: {
+          position: 'absolute',
+          bottom: 0,
+          backgroundColor: theme.colors.card,
+          borderTopColor: theme.colors.border,
+          borderTopWidth: 1,
+          height: Platform.OS === 'web' ? 80 : 90,
+          paddingBottom: Platform.OS === 'web' ? 10 : 20,
+          paddingTop: 10
+        },
+        tabBarActiveTintColor: theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.textSecondary,
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '500'
+        }
+      }
+    },
+      React.createElement(Tab.Screen, {
+        name: 'Home',
+        component: HomeScreen,
+        options: {
+          tabBarIcon: function(props) {
+            return React.createElement(MaterialIcons, {
+              name: 'inventory',
+              size: 24,
+              color: props.color
+            });
+          }
+        }
+      }),
+      React.createElement(Tab.Screen, {
+        name: 'Add Item',
+        component: AddItemScreen,
+        options: {
+          tabBarIcon: function(props) {
+            return React.createElement(MaterialIcons, {
+              name: 'add-circle',
+              size: 24,
+              color: props.color
+            });
+          }
+        }
+      }),
+      React.createElement(Tab.Screen, {
+        name: 'Profile',
+        component: ProfileScreen,
+        options: {
+          tabBarIcon: function(props) {
+            return React.createElement(MaterialIcons, {
+              name: 'person',
+              size: 24,
+              color: props.color
+            });
+          }
+        }
+      })
+    );
+  };
+  // @end:TabNavigator
+
+  // @section:return @depends:[ThemeProvider,AppStateProvider,TabNavigator]
+  return React.createElement(ThemeProvider, null,
+    React.createElement(AppStateProvider, null,
+      React.createElement(View, { style: { flex: 1, width: '100%', height: '100%', overflow: 'hidden' } },
+        React.createElement(StatusBar, { barStyle: 'dark-content' }),
+        React.createElement(TabNavigator)
+      )
+    )
+  );
+  // @end:return
+};
+return ComponentFunction;
